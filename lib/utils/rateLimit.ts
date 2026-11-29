@@ -71,15 +71,20 @@ export async function checkLoginRateLimit(
 
   // Normalise email to lowercase to prevent trivial bypass
   const key = `${ip}:${email.toLowerCase().trim()}`;
-  const result = await loginLimiter.limit(key);
-
-  return {
-    allowed: result.success,
-    remaining: result.remaining,
-    retryAfterSeconds: result.success
-      ? 0
-      : Math.ceil((result.reset - Date.now()) / 1000),
-  };
+  try {
+    const result = await loginLimiter.limit(key);
+    return {
+      allowed: result.success,
+      remaining: result.remaining,
+      retryAfterSeconds: result.success
+        ? 0
+        : Math.ceil((result.reset - Date.now()) / 1000),
+    };
+  } catch (error) {
+    // Fail-closed: si Upstash falla no se permiten intentos de login ilimitados.
+    console.error('[rateLimit] login limiter error (fail-closed):', error);
+    return { allowed: false, remaining: 0, retryAfterSeconds: 60 };
+  }
 }
 
 // ── General API rate limiter ─────────────────────────────────────────────────
@@ -90,15 +95,20 @@ export async function checkApiRateLimit(
     return { allowed: true, remaining: 100, retryAfterSeconds: 0 };
   }
 
-  const result = await apiLimiter.limit(ip);
-
-  return {
-    allowed: result.success,
-    remaining: result.remaining,
-    retryAfterSeconds: result.success
-      ? 0
-      : Math.ceil((result.reset - Date.now()) / 1000),
-  };
+  try {
+    const result = await apiLimiter.limit(ip);
+    return {
+      allowed: result.success,
+      remaining: result.remaining,
+      retryAfterSeconds: result.success
+        ? 0
+        : Math.ceil((result.reset - Date.now()) / 1000),
+    };
+  } catch (error) {
+    // Fail-open: una caida de Upstash no debe tumbar toda la API.
+    console.error('[rateLimit] api limiter error (fail-open):', error);
+    return { allowed: true, remaining: 100, retryAfterSeconds: 0 };
+  }
 }
 
 // ── 429 Response factory ─────────────────────────────────────────────────────

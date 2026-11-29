@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { checkLoginRateLimit, getIp, tooManyRequestsResponse } from '@/lib/utils/rateLimit';
 import { getRolRedirectPath } from '@/lib/auth/helpers';
+import { setRoleCookie } from '@/lib/auth/roleCookie';
 
 export async function POST(request: NextRequest) {
   // ── 1. Parse body ──────────────────────────────────────────────────────────
@@ -108,13 +109,7 @@ export async function POST(request: NextRequest) {
   });
 
   // Cache role in a cookie for fast proxy authorization (avoids DB query per navigation)
-  response.cookies.set('x-user-rol', profile.rol, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 60 * 60, // 1 hour
-    path: '/',
-  });
+  await setRoleCookie(response, profile.rol, user.id);
 
   return response;
 }

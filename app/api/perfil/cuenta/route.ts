@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { clearRoleCookie } from '@/lib/auth/roleCookie';
 
 /**
  * DELETE /api/perfil/cuenta — Supresión de la cuenta del propio usuario
@@ -43,6 +44,6 @@ export async function DELETE() {
   await supabase.auth.signOut().catch(() => {});
 
   const response = NextResponse.json({ ok: true });
-  response.cookies.set('x-user-rol', '', { maxAge: 0, path: '/' });
+  clearRoleCookie(response);
   return response;
 }

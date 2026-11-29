@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { sanitizeHtml } from '@/lib/utils/sanitizeHtml';
 
 /**
  * Renders question-bank HTML with the game's own typography.
@@ -24,7 +25,7 @@ export function GameRichText({
   return (
     <div
       className={cn('game-rich', variant === 'question' ? 'game-rich-question' : 'game-rich-body', className)}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
     />
   );
 }

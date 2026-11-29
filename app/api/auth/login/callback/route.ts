@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { setRoleCookie } from '@/lib/auth/roleCookie';
 
 /**
  * Callback de Google OAuth para INICIO DE SESIÓN (no registro).
@@ -70,13 +71,7 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(redirectUrl);
 
   // Cache role in cookie for fast proxy authorization
-  response.cookies.set('x-user-rol', profile.rol, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 60 * 60,
-    path: '/',
-  });
+  await setRoleCookie(response, profile.rol, user.id);
 
   return response;
 }

@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { X, ChevronLeft, ChevronRight, Edit, Copy, Trash2 } from 'lucide-react';
 import { Tooltip } from '@/components/common/Tooltip';
+import { sanitizeHtml } from '@/lib/utils/sanitizeHtml';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { QbQuestionWithRelations } from '@/lib/supabase/types';
@@ -87,7 +88,7 @@ export function QuestionDetailModal({
           </p>
           <div
             className="text-sm text-[var(--color-text-secondary)] prose prose-sm max-w-none"
-            dangerouslySetInnerHTML={{ __html: opts.model_answer }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(opts.model_answer) }}
           />
         </div>
       );
@@ -205,7 +206,7 @@ export function QuestionDetailModal({
         {/* Question content */}
         <div
           className="text-sm text-[var(--color-text-primary)] prose prose-sm max-w-none mb-5"
-          dangerouslySetInnerHTML={{ __html: q.content }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(q.content) }}
         />
 
         {/* Options / Answers */}
@@ -219,7 +220,7 @@ export function QuestionDetailModal({
             </p>
             <div
               className="text-sm text-[var(--color-text-secondary)] prose prose-sm max-w-none"
-              dangerouslySetInnerHTML={{ __html: q.explanation }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(q.explanation) }}
             />
           </div>
         )}

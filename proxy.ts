@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { checkApiRateLimit, getIp, tooManyRequestsResponse } from '@/lib/utils/rateLimit';
 import { tenantConfig } from '@/config';
 import { resolveLandingRoot } from '@/lib/utils/landingRouting';
+import { setRoleCookie, verifyRoleCookie, ROLE_COOKIE_NAME } from '@/lib/auth/roleCookie';
 
 // ── Separación de dominios (Opción 1: un deploy, dos hosts) ──────────────────
 // El landing público vive en `www.<dominio>` y la plataforma (todo lo que
@@ -279,11 +280,11 @@ export async function proxy(request: NextRequest) {
     );
 
     if (matchedPrefix) {
-      // Read role from a lightweight cookie set after login to skip DB query
-      const rolCookie = request.cookies.get('x-user-rol')?.value;
-
+      // Cookie de rol FIRMADA (HMAC, ligada al userId de la sesion): evita la consulta
+      // a profiles. Una cookie ausente, sin firma, alterada o de otro usuario se ignora.
+      const rolCookie = await verifyRoleCookie(request.cookies.get(ROLE_COOKIE_NAME)?.value, user.id);
       if (rolCookie && roleAccess[matchedPrefix].includes(rolCookie)) {
-        // Fast path: cookie matches, skip DB call
+        // Fast path: firma valida y rol permitido
         return supabaseResponse;
       }
 
@@ -300,15 +301,8 @@ export async function proxy(request: NextRequest) {
         return NextResponse.redirect(url);
       }
 
-      // Set role cookie for future requests (lightweight, non-sensitive)
-      supabaseResponse.cookies.set('x-user-rol', profile.rol, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 60 * 60, // 1 hour — re-validated on next session refresh
-        path: '/',
-      });
-
+      // Renueva la cookie firmada para las siguientes navegaciones
+      await setRoleCookie(supabaseResponse, profile.rol, user.id);
       if (!roleAccess[matchedPrefix].includes(profile.rol)) {
         // Redirect to their own dashboard
         const redirectMap: Record<string, string> = {

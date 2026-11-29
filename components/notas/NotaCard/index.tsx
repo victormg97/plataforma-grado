@@ -8,6 +8,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { NotaEditor } from '@/components/notas/NotaEditor';
 import { LinkWarningModal } from '@/components/notas/LinkWarningModal';
 import { Avatar } from '@/components/common/Avatar';
+import { sanitizeHtml } from '@/lib/utils/sanitizeHtml';
 import type { NotaClaseConAutor, UserRol } from '@/lib/supabase/types';
 
 // ─── localStorage helpers for trusted professors ──────────────────────────────
@@ -210,7 +211,7 @@ export const NotaCard = forwardRef<HTMLDivElement, NotaCardProps>(function NotaC
       ) : (
         <div
           className="tiptap-content max-w-none px-3 py-2 text-sm text-[var(--color-text-primary)]"
-          dangerouslySetInnerHTML={{ __html: nota.contenido }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(nota.contenido) }}
           role="article"
           onClick={handleContentClick}
         />
