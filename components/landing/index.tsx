@@ -6,7 +6,7 @@ import type { LandingProps } from './types';
 /**
  * Secciones del landing que pueden tener URL propia. Cada una se renderiza
  * DENTRO de la página principal (scroll continuo) con un id de ancla; la ruta
- * homónima (ej. "/sobre-nosotras") simplemente lleva a "/landing#<ancla>".
+ * homónima (ej. "/sobre-nosotras") simplemente lleva a "/#<ancla>".
  */
 export type LandingSection = 'programas' | 'tutorias' | 'planes' | 'sobre-nosotras' | 'contacto';
 
@@ -15,7 +15,7 @@ interface TenantLanding {
   home: ComponentType<LandingProps>;
   /**
    * Secciones con URL propia que existen dentro del home. La ruta
-   * correspondiente redirige a "/landing#<seccion>".
+   * correspondiente redirige a "/#<seccion>".
    */
   sections: LandingSection[];
 }

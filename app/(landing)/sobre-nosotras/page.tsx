@@ -15,5 +15,5 @@ export default async function SobreNosotrasRoute() {
     notFound();
   }
 
-  redirect('/landing#sobre-nosotras');
+  redirect('/#sobre-nosotras');
 }

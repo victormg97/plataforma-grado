@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { checkApiRateLimit, getIp, tooManyRequestsResponse } from '@/lib/utils/rateLimit';
 import { tenantConfig } from '@/config';
+import { resolveLandingRoot } from '@/lib/utils/landingRouting';
 
 // ── Separación de dominios (Opción 1: un deploy, dos hosts) ──────────────────
 // El landing público vive en `www.<dominio>` y la plataforma (todo lo que
@@ -106,6 +107,17 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  const landingHabilitado = tenantConfig.landingPage?.habilitado === true;
+  const usuarioLogeadoVeLanding = tenantConfig.landingPage?.usuarioLogeadoVeLanding === true;
+
+  // "/landing" es la URL legada: el landing se sirve en "/". 308 conservando query
+  // (el fragmento #seccion lo conserva el navegador). También aplica a RSC.
+  if (resolveLandingRoot({ pathname, landingHabilitado, hasUser: false, usuarioLogeadoVeLanding }) === 'redirect-root') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/';
+    return NextResponse.redirect(url, 308);
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -137,9 +149,6 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const landingHabilitado = tenantConfig.landingPage?.habilitado === true;
-  const usuarioLogeadoVeLanding = tenantConfig.landingPage?.usuarioLogeadoVeLanding === true;
-
   // ── Ruta raíz "/" ──────────────────────────────────────────────────────────
   if (pathname === '/') {
     if (landingHabilitado) {
@@ -164,10 +173,11 @@ export async function proxy(request: NextRequest) {
           return NextResponse.redirect(url);
         }
       }
-      // Mostrar el landing (usuario logeado que puede verlo, o no logeado)
-      const url = request.nextUrl.clone();
-      url.pathname = '/landing';
-      return NextResponse.redirect(url);
+      // Mostrar el landing en "/" (rewrite interno a /landing, URL sin cambios).
+      // Se copian las cookies de supabaseResponse para no perder el refresco de sesión.
+      const rewrite = NextResponse.rewrite(new URL(`/landing${request.nextUrl.search}`, request.url));
+      supabaseResponse.cookies.getAll().forEach((c) => rewrite.cookies.set(c));
+      return rewrite;
     }
 
     // Tenant sin landing page: comportamiento original

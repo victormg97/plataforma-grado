@@ -15,5 +15,5 @@ export default async function ContactoRoute() {
     notFound();
   }
 
-  redirect('/landing#contacto');
+  redirect('/#contacto');
 }

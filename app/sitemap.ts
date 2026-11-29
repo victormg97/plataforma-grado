@@ -28,7 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   // Nota: las secciones (/programas, /planes, ...) redirigen (308) al ancla
-  // dentro de "/landing" — son un único documento de scroll continuo, por eso
+  // dentro de "/" (landing) — son un único documento de scroll continuo, por eso
   // NO se listan como URLs independientes en el sitemap (evita URLs que sólo
   // redirigen). El contenido canónico es la home.
 

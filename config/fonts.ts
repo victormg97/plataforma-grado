@@ -1,7 +1,10 @@
-import { Playfair_Display, DM_Sans, Inter, Lora, Montserrat, Open_Sans, Poppins, Roboto, Raleway, Merriweather } from 'next/font/google';
+import { Playfair_Display, DM_Sans } from 'next/font/google';
 import { tenantConfig } from '@/config';
 
 // ─── Pre-registered font instances (static strings required by next/font/google) ─
+// Solo se instancian las fuentes que usan los tenants (Playfair Display + DM Sans):
+// cada instancia a nivel de módulo emite un <link rel=preload> en todas las páginas.
+// Para agregar otra fuente, instánciala aquí y regístrala en el mapa correspondiente.
 
 const playfairDisplay = Playfair_Display({
   variable: '--font-display',
@@ -15,75 +18,16 @@ const dmSans = DM_Sans({
   display: 'swap',
 });
 
-const inter = Inter({
-  variable: '--font-body',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const lora = Lora({
-  variable: '--font-display',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const montserrat = Montserrat({
-  variable: '--font-body',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const openSans = Open_Sans({
-  variable: '--font-body',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const poppins = Poppins({
-  variable: '--font-body',
-  subsets: ['latin'],
-  display: 'swap',
-  weight: ['300', '400', '500', '600', '700'],
-});
-
-const roboto = Roboto({
-  variable: '--font-body',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const raleway = Raleway({
-  variable: '--font-display',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const merriweather = Merriweather({
-  variable: '--font-display',
-  subsets: ['latin'],
-  display: 'swap',
-  weight: ['300', '400', '700', '900'],
-});
-
 // ─── Font registry: maps Google Font names to their instances ─────────────────
 
 type FontInstance = typeof playfairDisplay;
 
 const displayFontsMap: Record<string, FontInstance> = {
   'Playfair Display': playfairDisplay,
-  'Lora': lora,
-  'Raleway': raleway,
-  'Merriweather': merriweather,
-  'Montserrat': montserrat,
 };
 
 const bodyFontsMap: Record<string, FontInstance> = {
   'DM Sans': dmSans,
-  'Inter': inter,
-  'Open Sans': openSans,
-  'Poppins': poppins,
-  'Roboto': roboto,
-  'Montserrat': montserrat,
 };
 
 // ─── Font resolution ─────────────────────────────────────────────────────────

@@ -15,5 +15,5 @@ export default async function TutoriasRoute() {
     notFound();
   }
 
-  redirect('/landing#tutorias');
+  redirect('/#tutorias');
 }

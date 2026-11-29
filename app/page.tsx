@@ -45,6 +45,7 @@ export default async function Home() {
     }
   }
 
-  // Mostrar el landing page (usuario logeado o no)
+  // Mostrar el landing page (usuario logeado o no). El proxy ya sirve el landing en '/'
+  // (rewrite); este redirect es solo un respaldo.
   redirect('/landing');
 }

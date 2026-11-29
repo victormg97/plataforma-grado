@@ -106,14 +106,15 @@ export function LandingNavbar({
     >
       <nav className="container-landing flex h-16 items-center justify-between gap-4 md:h-20">
         {/* Logo */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- scroll-to-top sin navegación (preventDefault) */}
         <a
-          href="/landing"
+          href="/"
           className="flex shrink-0 items-center"
           aria-label="Inicio"
           onClick={(e) => {
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: 'smooth' });
-            window.history.pushState(null, '', '/landing');
+            window.history.pushState(null, '', '/');
           }}
         >
           {logo ?? <AppLogo variant="sidebar" />}

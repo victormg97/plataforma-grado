@@ -116,7 +116,7 @@ export function Hero({ imageSrc, ctaHref, isLoggedIn }: HeroProps) {
           MÓVIL / TABLET (< lg): imagen de fondo (CSS) con velo + texto encima
           ════════════════════════════════════════════════════════════════════ */}
       <div className="relative lg:hidden">
-        {/* Fondo: imagen optimizada por next/image (webp/avif, priority para el
+        {/* Fondo: imagen optimizada por next/image (webp/avif, fetchPriority alto para el
             LCP móvil) o color de marca si no hay imagen. object-cover replica
             el comportamiento del antiguo background-size: cover. */}
         <div className="absolute inset-0 z-0" style={{ backgroundColor: 'var(--color-brand-gold)' }}>
@@ -127,7 +127,7 @@ export function Hero({ imageSrc, ctaHref, isLoggedIn }: HeroProps) {
               fill
               sizes="100vw"
               className="object-cover object-center"
-              priority
+              fetchPriority="high"
             />
           )}
           {/* Velo para legibilidad del texto */}
@@ -187,7 +187,7 @@ export function Hero({ imageSrc, ctaHref, isLoggedIn }: HeroProps) {
                 fill
                 sizes="(min-width: 1440px) 700px, 50vw"
                 className="object-cover"
-                priority
+                fetchPriority="high"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center p-8">

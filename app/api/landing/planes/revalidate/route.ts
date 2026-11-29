@@ -30,6 +30,7 @@ export async function POST() {
 
   // Revalidate the landing page path so fresh data is fetched on next visit
   revalidatePath('/landing');
+  revalidatePath('/');
 
   return NextResponse.json({ revalidated: true });
 }

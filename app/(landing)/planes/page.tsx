@@ -15,5 +15,5 @@ export default async function PlanesRoute() {
     notFound();
   }
 
-  redirect('/landing#planes');
+  redirect('/#planes');
 }

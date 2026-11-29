@@ -15,5 +15,5 @@ export default async function ProgramasRoute() {
     notFound();
   }
 
-  redirect('/landing#programas');
+  redirect('/#programas');
 }
