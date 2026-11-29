@@ -273,7 +273,7 @@ export default function AdminDashboardPage() {
                           </span>
                         </>
                       )}
-                      <span className="text-[10px] text-[var(--color-text-muted)]">
+                      <span suppressHydrationWarning className="text-[10px] text-[var(--color-text-muted)]">
                         {format(new Date(n.created_at), "d 'de' MMM, HH:mm", { locale: dateFnsLocale })}
                       </span>
                     </div>

@@ -4,6 +4,9 @@ import { checkApiRateLimit, getIp, tooManyRequestsResponse } from '@/lib/utils/r
 import { tenantConfig } from '@/config';
 import { resolveLandingRoot } from '@/lib/utils/landingRouting';
 import { setRoleCookie, verifyRoleCookie, ROLE_COOKIE_NAME } from '@/lib/auth/roleCookie';
+import { getRolRedirectPath } from '@/lib/auth/helpers';
+import { redirectPathFromRole } from '@/lib/auth/roleRedirect';
+import type { UserRol } from '@/lib/supabase/types';
 
 // ── Separación de dominios (Opción 1: un deploy, dos hosts) ──────────────────
 // El landing público vive en `www.<dominio>` y la plataforma (todo lo que
@@ -91,6 +94,32 @@ function resolveHostRedirect(request: NextRequest): NextResponse | null {
   return null;
 }
 
+type ProxySupabase = ReturnType<typeof createServerClient>;
+
+/**
+ * Redirige al inicio del rol del usuario. Con cookie de rol firmada valida no consulta
+ * `profiles`; si no, consulta una vez y renueva la cookie. Devuelve null si no hay perfil.
+ */
+async function redirectToRoleHome(
+  request: NextRequest,
+  supabase: ProxySupabase,
+  userId: string,
+): Promise<NextResponse | null> {
+  const cookieRol = await verifyRoleCookie(request.cookies.get(ROLE_COOKIE_NAME)?.value, userId);
+  let rol: UserRol | null = cookieRol;
+  if (!rol) {
+    const { data: profile } = await supabase.from('profiles').select('rol').eq('id', userId).single();
+    rol = (profile?.rol as UserRol | undefined) ?? null;
+  }
+  const path = redirectPathFromRole(rol);
+  if (!path) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = path;
+  const response = NextResponse.redirect(url);
+  if (!cookieRol && rol) await setRoleCookie(response, rol, userId);
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
@@ -146,9 +175,12 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() verifica el JWT localmente cuando el proyecto usa claves asimetricas (sin
+  // viaje a Supabase Auth) y cae a getUser() con claves simetricas. La verificacion
+  // autoritativa del usuario sigue en getSessionProfile() (layout del dashboard).
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const sub = claimsData?.claims?.sub;
+  const user = sub ? { id: sub } : null;
 
   // ── Ruta raíz "/" ──────────────────────────────────────────────────────────
   if (pathname === '/') {
@@ -156,23 +188,8 @@ export async function proxy(request: NextRequest) {
       // Tenant con landing page
       if (user && !usuarioLogeadoVeLanding) {
         // Usuario logeado + tenant prefiere mandarlo directo al dashboard
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('rol')
-          .eq('id', user.id)
-          .single();
-
-        if (profile) {
-          const redirectMap: Record<string, string> = {
-            admin: '/admin',
-            profesor: '/profesor',
-            alumno: '/alumno',
-            lector: '/lector',
-          };
-          const url = request.nextUrl.clone();
-          url.pathname = redirectMap[profile.rol] || '/login';
-          return NextResponse.redirect(url);
-        }
+        const home = await redirectToRoleHome(request, supabase, user.id);
+        if (home) return home;
       }
       // Mostrar el landing en "/" (rewrite interno a /landing, URL sin cambios).
       // Se copian las cookies de supabaseResponse para no perder el refresco de sesión.
@@ -183,23 +200,8 @@ export async function proxy(request: NextRequest) {
 
     // Tenant sin landing page: comportamiento original
     if (user) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('rol')
-        .eq('id', user.id)
-        .single();
-
-      if (profile) {
-        const redirectMap: Record<string, string> = {
-          admin: '/admin',
-          profesor: '/profesor',
-          alumno: '/alumno',
-          lector: '/lector',
-        };
-        const url = request.nextUrl.clone();
-        url.pathname = redirectMap[profile.rol] || '/login';
-        return NextResponse.redirect(url);
-      }
+      const home = await redirectToRoleHome(request, supabase, user.id);
+      if (home) return home;
     }
     const url = request.nextUrl.clone();
     url.pathname = '/login';
@@ -230,23 +232,8 @@ export async function proxy(request: NextRequest) {
   if (pathname === '/login') {
     if (user) {
       // Already logged in, redirect to dashboard based on role
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('rol')
-        .eq('id', user.id)
-        .single();
-
-      if (profile) {
-        const redirectMap: Record<string, string> = {
-          admin: '/admin',
-          profesor: '/profesor',
-          alumno: '/alumno',
-          lector: '/lector',
-        };
-        const url = request.nextUrl.clone();
-        url.pathname = redirectMap[profile.rol] || '/login';
-        return NextResponse.redirect(url);
-      }
+      const home = await redirectToRoleHome(request, supabase, user.id);
+      if (home) return home;
     }
     return supabaseResponse;
   }
@@ -305,14 +292,8 @@ export async function proxy(request: NextRequest) {
       await setRoleCookie(supabaseResponse, profile.rol, user.id);
       if (!roleAccess[matchedPrefix].includes(profile.rol)) {
         // Redirect to their own dashboard
-        const redirectMap: Record<string, string> = {
-          admin: '/admin',
-          profesor: '/profesor',
-          alumno: '/alumno',
-          lector: '/lector',
-        };
         const url = request.nextUrl.clone();
-        url.pathname = redirectMap[profile.rol] || '/login';
+        url.pathname = getRolRedirectPath(profile.rol as UserRol);
         return NextResponse.redirect(url);
       }
     }

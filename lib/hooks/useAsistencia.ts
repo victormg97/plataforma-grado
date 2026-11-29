@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
 import type { EstadoAsistencia } from '@/lib/supabase/types';
 import { useUserStore } from '@/stores/useUserStore';
+import { useHydrated } from '@/lib/hooks/useHydrated';
 
 export type ClaseAlumno = {
   id: string; // asistencia id
@@ -84,6 +85,7 @@ export function useAsistencia(alumnoId?: string) {
     };
   }, [id, queryClient]);
 
+  const hydrated = useHydrated();
   const now = new Date();
 
   /**
@@ -222,7 +224,9 @@ export function useAsistencia(alumnoId?: string) {
     historial,
     proximaClase,
     stats: data?.stats ?? null,
-    loading: isLoading,
+    // Hasta hidratar no se calcula proximas/historial: dependen de la hora y zona del navegador
+    // (servidor en UTC) y provocarian el error de hidratacion #418.
+    loading: isLoading || !hydrated,
     error: error?.message ?? null,
     refetch,
     confirmar,

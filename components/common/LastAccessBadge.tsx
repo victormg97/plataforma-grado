@@ -50,7 +50,7 @@ export function LastAccessBadge({ dateStr }: LastAccessBadgeProps) {
 
   return (
     <Tooltip content={fullDate} position="top">
-      <span className={`text-xs whitespace-nowrap cursor-default ${colorClass}`}>
+      <span suppressHydrationWarning className={`text-xs whitespace-nowrap cursor-default ${colorClass}`}>
         {text}
       </span>
     </Tooltip>

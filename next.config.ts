@@ -64,6 +64,9 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Router cache de paginas dinamicas 30 s (Next 16 usa 0): volver a una pagina reciente es
+    // instantaneo. Las mutaciones usan router.refresh()/revalidatePath, que invalidan este cache.
+    staleTimes: { dynamic: 30 },
     // Tree-shake barrel files from heavy libs — reduces JS bundle sent to client
     optimizePackageImports: [
       'lucide-react',

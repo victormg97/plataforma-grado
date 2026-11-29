@@ -8,15 +8,23 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { RotatingStatCard, type RotatingStatItem } from '@/components/common/RotatingStatCard';
-import { CalendarioProfesor } from '@/components/calendario/CalendarioProfesor';
+import dynamic from 'next/dynamic';
 import { useUser } from '@/lib/hooks/useUser';
+import { useHydrated } from '@/lib/hooks/useHydrated';
 import { useHorarios } from '@/lib/hooks/useHorarios';
+
+// FullCalendar es pesado: se carga solo en el cliente, fuera del JS inicial.
+const CalendarioProfesor = dynamic(
+  () => import('@/components/calendario/CalendarioProfesor').then((m) => m.CalendarioProfesor),
+  { ssr: false, loading: () => <div className="h-[500px] animate-pulse rounded-[var(--radius-lg)] bg-[var(--color-bg-secondary)]" /> },
+);
 
 export default function ProfesorDashboardPage() {
   const t = useTranslations('dashboard.profesor');
   const th = useTranslations('horarios');
   const { user } = useUser();
   const { stats, horarios } = useHorarios(user?.id);
+  const hydrated = useHydrated();
   const [newClassTrigger, setNewClassTrigger] = useState(0);
   const router = useRouter();
   const pathname = usePathname();
@@ -46,7 +54,8 @@ export default function ProfesorDashboardPage() {
     let hoy = 0;
     let semana = 0;
     let mes = 0;
-    for (const h of horarios) {
+    // Fecha/zona del navegador: antes de hidratar los contadores quedan en 0 (evita #418).
+    for (const h of hydrated ? horarios : []) {
       if (h.fecha === todayStr) hoy++;
       const d = new Date(h.fecha + 'T12:00:00');
       if (d >= weekStart && d <= weekEnd) semana++;
@@ -58,7 +67,7 @@ export default function ProfesorDashboardPage() {
       { key: 'semana', value: semana, label: t('clases_semana'), icon: <CalendarRange  className="size-5" />, color: 'var(--color-text-primary)' },
       { key: 'mes',    value: mes,    label: t('clases_mes'),    icon: <CalendarDays  className="size-5" />, color: 'var(--color-text-primary)' },
     ];
-  }, [horarios, t]);
+  }, [horarios, hydrated, t]);
 
   if (!user) return null;
 

@@ -532,7 +532,7 @@ export function NotificacionesFullView({ role }: NotificacionesFullViewProps) {
                       </div>
                     )}
 
-                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                    <p suppressHydrationWarning className="mt-1 text-xs text-[var(--color-text-muted)]">
                       {timeAgo(n.created_at, tn)}
                     </p>
                   </button>
