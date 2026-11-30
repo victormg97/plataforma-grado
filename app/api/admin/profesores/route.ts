@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
     email: finalEmail,
     password: tempPassword,
     email_confirm: true,
-    user_metadata: { nombre, apellido },
+    user_metadata: { nombre, apellido, rol: 'profesor' }, // pre-162 handle_new_user reads it; 162 ignores it (app_metadata is trusted)
     app_metadata: { rol: 'profesor' },
   });
 
