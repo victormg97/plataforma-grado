@@ -234,7 +234,8 @@ export async function POST(request: NextRequest) {
       headers: { 'Content-Type': 'application/json', [INTERNAL_APPLY_HEADER]: getInternalApplyToken() ?? '' },
       body: JSON.stringify({ referred_user_id: userId, code: codigoReferido, tenant: process.env.NEXT_PUBLIC_TENANT_ID || 'cta-graduados' }),
     });
-    void applyReferral(applyReq as never).catch(() => {});
+    if (!getInternalApplyToken()) console.error('[registro] SUPABASE_SERVICE_ROLE_KEY missing: referral code not applied');
+    void applyReferral(applyReq as never).catch((error) => console.error('[registro] referral apply failed:', error));
   }
 
   const redirectPath = tipo === 'profesor' ? '/profesor' : tipo === 'lector' ? '/lector' : '/alumno';

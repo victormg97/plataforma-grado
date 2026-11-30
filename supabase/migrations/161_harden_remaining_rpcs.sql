@@ -10,7 +10,7 @@
 --      get_alumnos_admin, get_pagos_mes, get_admin_stats,
 --      get_lectores_admin, get_profesores_admin        -> solo admin
 --      get_alumnos_profesor                            -> profesor (id propio) o admin
---      get_notas_clase                                 -> admin o participante de la clase
+--      get_notas_clase                                 -> admin o participante de la clase (incluye profesores de comision)
 --      propagate_folder_permissions                    -> admin o profesor creador de la carpeta
 --    service_role siempre pasa. Las firmas no cambian.
 --    Funciones plpgsql: el guard se inyecta sobre el cuerpo actual (pg_get_functiondef), como en 160.
@@ -57,7 +57,7 @@ BEGIN
       ('get_lectores_admin',    'auth.uid() IS NOT NULL AND public.get_user_rol()::text = ''admin'''),
       ('get_profesores_admin',  'auth.uid() IS NOT NULL AND public.get_user_rol()::text = ''admin'''),
       ('get_alumnos_profesor',  'auth.uid() IS NOT NULL AND (public.get_user_rol()::text = ''admin'' OR (public.get_user_rol()::text = ''profesor'' AND p_profesor_id = auth.uid()))'),
-      ('get_notas_clase',       'auth.uid() IS NOT NULL AND (public.get_user_rol()::text = ''admin'' OR EXISTS (SELECT 1 FROM public.horarios h WHERE h.id = p_horario_id AND (h.profesor_id = auth.uid() OR h.alumno_id = auth.uid())) OR EXISTS (SELECT 1 FROM public.asistencia a WHERE a.horario_id = p_horario_id AND a.alumno_id = auth.uid()))'),
+      ('get_notas_clase',       'auth.uid() IS NOT NULL AND (public.get_user_rol()::text = ''admin'' OR EXISTS (SELECT 1 FROM public.horarios h WHERE h.id = p_horario_id AND (h.profesor_id = auth.uid() OR h.alumno_id = auth.uid())) OR EXISTS (SELECT 1 FROM public.simulacion_comision sc WHERE sc.horario_id = p_horario_id AND sc.profesor_id = auth.uid()) OR EXISTS (SELECT 1 FROM public.asistencia a WHERE a.horario_id = p_horario_id AND a.alumno_id = auth.uid()))'),
       ('propagate_folder_permissions', 'auth.uid() IS NOT NULL AND (public.get_user_rol()::text = ''admin'' OR (public.get_user_rol()::text = ''profesor'' AND EXISTS (SELECT 1 FROM public.carpetas_recursos c WHERE c.id = p_folder_id AND c.creada_por = auth.uid())))')
     ) AS x(fname, cond) ON x.fname = p.proname
     WHERE p.pronamespace = 'public'::regnamespace
