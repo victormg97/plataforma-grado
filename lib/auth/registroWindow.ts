@@ -10,7 +10,13 @@ type RegistroUser = {
  * has not completed the flow yet. Older accounts (e.g. an existing admin or professor) must not
  * have their role rewritten.
  */
-export function isEligibleForRegistro(user: RegistroUser, now: number = Date.now()): boolean {
+export function isEligibleForRegistro(
+  user: RegistroUser,
+  now: number = Date.now(),
+  /** True when an invitation link already records this user in usuario_creado (fallback if the marker write failed). */
+  enlaceYaConsumido: boolean = false,
+): boolean {
+  if (enlaceYaConsumido) return false;
   if (user.app_metadata?.registro_completo === true) return false;
   const createdAt = user.created_at ? new Date(user.created_at).getTime() : 0;
   if (!Number.isFinite(createdAt) || createdAt <= 0) return false;

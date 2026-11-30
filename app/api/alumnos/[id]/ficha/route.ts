@@ -72,6 +72,11 @@ export async function PATCH(
 
   // Also allow blocking via activo on profiles
   if ('activo' in body) {
+    // Blocking/unblocking an account is admin-only (profiles trigger also rejects other roles with 42501).
+    const { data: caller } = await supabase.from('profiles').select('rol').eq('id', user.id).single();
+    if (caller?.rol !== 'admin') {
+      return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
+    }
     const { error: profileError } = await supabase
       .from('profiles')
       .update({ activo: body.activo })

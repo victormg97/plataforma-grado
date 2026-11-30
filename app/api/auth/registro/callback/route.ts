@@ -54,7 +54,13 @@ export async function GET(request: NextRequest) {
   // Una cuenta preexistente (p. ej. un admin o profesor que inicia sesion con Google) no debe ver
   // su rol sobrescrito. El marcador app_metadata.registro_completo se escribe al terminar, asi un
   // intento fallido a medias se puede reintentar dentro de la ventana sin dejar la cuenta como alumno.
-  if (!isEligibleForRegistro(sessionData.user)) {
+  // Respaldo: si el marcador no se pudo escribir antes, el enlace ya consumido por este usuario lo delata.
+  const { data: enlaceConsumido } = await admin
+    .from('enlaces_invitacion')
+    .select('id')
+    .eq('usuario_creado', userId)
+    .limit(1);
+  if (!isEligibleForRegistro(sessionData.user, Date.now(), (enlaceConsumido?.length ?? 0) > 0)) {
     return NextResponse.redirect(`${registroUrl}?error=expirado`);
   }
   const tipo = enlace!.tipo as 'profesor' | 'alumno' | 'lector';
@@ -102,7 +108,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${registroUrl}?error=usado`);
   }
 
-  await admin.auth.admin.updateUserById(userId, { app_metadata: { registro_completo: true } }).catch(() => {});
+  // El marcador cierra la ventana de reutilizacion; se reintenta una vez y el fallo se registra (no se ignora).
+  let marcador = await admin.auth.admin.updateUserById(userId, { app_metadata: { registro_completo: true } });
+  if (marcador.error) {
+    marcador = await admin.auth.admin.updateUserById(userId, { app_metadata: { registro_completo: true } });
+  }
+  if (marcador.error) {
+    console.error('[registro/callback] no se pudo escribir registro_completo', { userId, message: marcador.error.message });
+  }
 
   // ── 5. Correo de bienvenida (fire-and-forget) ──
   const email = sessionData.user.email ?? '';

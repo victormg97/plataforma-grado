@@ -67,6 +67,10 @@ export async function POST(request: NextRequest) {
     .eq('id', user.id)
     .single();
 
+  // Only professors and admins create classes (descripcion is emailed to the student).
+  if (profile?.rol !== 'profesor' && profile?.rol !== 'admin') {
+    return NextResponse.json({ error: 'Sin permisos' }, { status: 403 });
+  }
   const profesorId = (profile?.rol === 'admin' && body.profesor_id) ? body.profesor_id : user.id;
 
   // Determine tipo_clase: explicit field takes precedence, fallback to es_prueba for backward compat

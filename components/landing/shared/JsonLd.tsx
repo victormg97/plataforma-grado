@@ -44,7 +44,7 @@ export function OrganizationJsonLd() {
     <script
       type="application/ld+json"
       // El contenido es estático y controlado (config del tenant), no input de usuario.
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
     />
   );
 }

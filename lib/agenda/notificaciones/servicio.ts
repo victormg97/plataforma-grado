@@ -36,6 +36,7 @@ import {
   checkEmailRateLimitDestinatario,
 } from '@/lib/email/emailRateLimit';
 import { getDefaultTemplate, normalizarIdioma } from '@/lib/email/templates';
+import { escaparTextoHtml, sanitizarUrlCorreo } from '@/lib/email/escape';
 import { tenantConfig } from '@/config';
 import { particionarEnLotes, TAMANO_LOTE } from './lotes';
 import { construirVariables, type VariablesNuevaActividad } from './variables';
@@ -179,8 +180,8 @@ async function enviarCorreoIndividual(
     // Construir variables y resolver plantilla
     const variables = construirVariables(actividad, destinatario, baseUrl);
     const contenido = await resolverPlantilla(supabase, autor.id, destinatario.idioma);
-    const asunto = sustituirTokens(contenido.asunto, variables);
-    const cuerpo = sustituirTokens(contenido.cuerpoHtml, variables);
+    const asunto = sustituirTokens(contenido.asunto, variables, false);
+    const cuerpo = sustituirTokens(contenido.cuerpoHtml, variables, true);
 
     // Enviar con Resend
     const client = getResendClient();
@@ -305,7 +306,7 @@ async function resolverPlantilla(
 /**
  * Sustitucion de los nueve tokens de nueva_actividad mediante split/join.
  */
-function sustituirTokens(plantilla: string, vars: VariablesNuevaActividad): string {
+function sustituirTokens(plantilla: string, vars: VariablesNuevaActividad, htmlSeguro: boolean): string {
   let resultado = plantilla;
   const pares: [string, string][] = [
     ['{nombre_destinatario}', vars.nombre_destinatario],
@@ -319,7 +320,10 @@ function sustituirTokens(plantilla: string, vars: VariablesNuevaActividad): stri
     ['{enlace_agenda}', vars.enlace_agenda],
   ];
   for (const [token, valor] of pares) {
-    resultado = resultado.split(token).join(valor);
+    // Los valores los controlan usuarios (titulo, lugar, enlace): se escapan antes de entrar al HTML.
+    const esUrl = token === '{enlace_conexion}' || token === '{enlace_agenda}';
+    const seguro = !htmlSeguro ? valor : esUrl ? sanitizarUrlCorreo(valor) : escaparTextoHtml(valor);
+    resultado = resultado.split(token).join(seguro);
   }
   return resultado;
 }

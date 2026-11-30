@@ -18,6 +18,9 @@ describe('isEligibleForRegistro', () => {
     expect(isEligibleForRegistro({ created_at: ago(1000), app_metadata: { registro_completo: true } }, NOW)).toBe(false);
   });
 
+  it('rejects when an invitation link already consumed by this user (marker write failed)', () => {
+    expect(isEligibleForRegistro({ created_at: ago(1000), app_metadata: {} }, NOW, true)).toBe(false);
+  });
   it('rejects a missing or invalid created_at', () => {
     expect(isEligibleForRegistro({}, NOW)).toBe(false);
     expect(isEligibleForRegistro({ created_at: 'not-a-date' }, NOW)).toBe(false);

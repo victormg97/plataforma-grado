@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { sendNotificationEmail } from '@/lib/email/emailService';
 import { formatFechaEmail } from '@/lib/email/formatDate';
 import { truncateNoteForEmail } from '@/lib/email/truncateNote';
+import { sanitizeHtml } from '@/lib/utils/sanitizeHtml';
 
 // GET /api/notas-clase?horario_id=xxx
 export async function GET(request: NextRequest) {
@@ -171,11 +172,8 @@ export async function POST(request: NextRequest) {
       // Link goes directly to the class with the note highlighted
       const enlaceClase = `${appUrl}/alumno/horario?id=${horario_id}&nota_id=${data.id}`;
 
-      // Strip scripts/styles but keep the rest for the email body highlight
-      const contenidoSanitizado = contenido
-        .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-        .trim();
+      // Allow-list sanitization (same rules used to render notes in the UI); emailService sanitizes again at the sink
+      const contenidoSanitizado = sanitizeHtml(String(contenido)).trim();
 
       // Truncar dinámicamente la nota para incentivar al alumno a entrar a la app.
       // Leer el límite personalizado del autor (plantilla customizada) si existe.
