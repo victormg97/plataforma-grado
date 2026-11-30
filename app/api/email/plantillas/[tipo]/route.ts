@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { sanitizarPlantillaCorreo } from '@/lib/email/escape';
 import {
   emailPlantillaSchema,
   tipoCorreoSchema,
@@ -100,7 +101,12 @@ export async function PUT(
     );
   }
 
-  const { asunto, cuerpo_html, max_caracteres_nota } = parsed.data;
+  const { asunto, max_caracteres_nota } = parsed.data;
+  // El HTML se guarda ya saneado (lista blanca de correo); se vuelve a sanear al enviar.
+  const cuerpo_html = sanitizarPlantillaCorreo(parsed.data.cuerpo_html);
+  if (!cuerpo_html.trim()) {
+    return NextResponse.json({ error: 'El cuerpo de la plantilla queda vacío tras sanear el HTML' }, { status: 400 });
+  }
 
   const { data, error } = await supabase
     .from('email_plantillas')

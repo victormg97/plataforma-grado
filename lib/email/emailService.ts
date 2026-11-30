@@ -34,6 +34,7 @@ import {
   checkEmailRateLimitDestinatario,
 } from './emailRateLimit';
 import { getDefaultTemplate } from './templates';
+import { sanitizarPlantillaCorreo } from './escape';
 import { escaparVariablesTexto, sustituirVariables } from './variables';
 import type {
   SolicitudCorreo,
@@ -189,7 +190,8 @@ export async function sendNotificationEmail(
       contenido = plantillaPersonalizada
         ? {
             asunto: plantillaPersonalizada.asunto as string,
-            cuerpoHtml: plantillaPersonalizada.cuerpo_html as string,
+            // Lo guardado en BD es editable por usuarios: se sanea antes de sustituir variables.
+            cuerpoHtml: sanitizarPlantillaCorreo(plantillaPersonalizada.cuerpo_html as string),
           }
         : getDefaultTemplate(solicitud.tipo, solicitud.destinatarioIdioma);
     } catch (e) {

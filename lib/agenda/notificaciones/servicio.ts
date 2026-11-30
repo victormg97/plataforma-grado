@@ -36,7 +36,7 @@ import {
   checkEmailRateLimitDestinatario,
 } from '@/lib/email/emailRateLimit';
 import { getDefaultTemplate, normalizarIdioma } from '@/lib/email/templates';
-import { escaparTextoHtml, sanitizarUrlCorreo } from '@/lib/email/escape';
+import { escaparTextoHtml, sanitizarPlantillaCorreo, sanitizarUrlCorreo } from '@/lib/email/escape';
 import { tenantConfig } from '@/config';
 import { particionarEnLotes, TAMANO_LOTE } from './lotes';
 import { construirVariables, type VariablesNuevaActividad } from './variables';
@@ -291,7 +291,7 @@ async function resolverPlantilla(
     if (personalizada) {
       return {
         asunto: personalizada.asunto as string,
-        cuerpoHtml: personalizada.cuerpo_html as string,
+        cuerpoHtml: sanitizarPlantillaCorreo(personalizada.cuerpo_html as string),
       };
     }
   } catch {
@@ -306,7 +306,7 @@ async function resolverPlantilla(
 /**
  * Sustitucion de los nueve tokens de nueva_actividad mediante split/join.
  */
-function sustituirTokens(plantilla: string, vars: VariablesNuevaActividad, htmlSeguro: boolean): string {
+export function sustituirTokens(plantilla: string, vars: VariablesNuevaActividad, htmlSeguro: boolean): string {
   let resultado = plantilla;
   const pares: [string, string][] = [
     ['{nombre_destinatario}', vars.nombre_destinatario],
