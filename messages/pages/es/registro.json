@@ -36,6 +36,7 @@
   "error_enlace_no_disponible": "Este enlace de invitación ya no es válido.",
   "error_google": "No se completó la autenticación con Google. Inténtalo de nuevo.",
   "error_google_invalido": "El enlace de invitación no es válido.",
+  "error_google_expirado": "Esta cuenta ya existía o ya completó el registro, así que no se puede usar este enlace. Inicia sesión o pide un enlace nuevo.",
   "exito_titulo": "¡Cuenta creada!",
   "exito_desc": "Tu cuenta se creó correctamente. Te estamos redirigiendo...",
   "invalido_titulo": "Enlace no válido",

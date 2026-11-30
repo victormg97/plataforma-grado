@@ -4,8 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { sendNotificationEmail } from '@/lib/email/emailService';
 import { validarCodigo } from '@/lib/enlaces/acciones';
 import { resolverProfesorAsociado } from '@/lib/enlaces/autorizacion';
+import { isEligibleForRegistro } from '@/lib/auth/registroWindow';
 
-const NEW_ACCOUNT_WINDOW_MS = 10 * 60 * 1000;
 
 /**
  * Callback de Google OAuth para el registro mediante enlace de invitación.
@@ -54,12 +54,9 @@ export async function GET(request: NextRequest) {
   // Una cuenta preexistente (p. ej. un admin o profesor que inicia sesion con Google) no debe ver
   // su rol sobrescrito. El marcador app_metadata.registro_completo se escribe al terminar, asi un
   // intento fallido a medias se puede reintentar dentro de la ventana sin dejar la cuenta como alumno.
-  const createdAt = sessionData.user.created_at ? new Date(sessionData.user.created_at).getTime() : 0;
-  const alreadyCompleted = sessionData.user.app_metadata?.registro_completo === true;
-  if (alreadyCompleted || Date.now() - createdAt >= NEW_ACCOUNT_WINDOW_MS) {
-    return NextResponse.redirect(`${origin}/login`);
+  if (!isEligibleForRegistro(sessionData.user)) {
+    return NextResponse.redirect(`${registroUrl}?error=expirado`);
   }
-
   const tipo = enlace!.tipo as 'profesor' | 'alumno' | 'lector';
 
   // ── 3. Asegurar rol del perfil y datos extra ──

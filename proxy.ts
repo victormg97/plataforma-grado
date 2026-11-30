@@ -4,7 +4,7 @@ import {
   checkApiRateLimit,
   checkSensitiveRateLimit,
   getIp,
-  isSensitivePath,
+  isSensitiveRequest,
   tooManyRequestsResponse,
 } from '@/lib/utils/rateLimit';
 import { tenantConfig } from '@/config';
@@ -142,7 +142,7 @@ export async function proxy(request: NextRequest) {
       return tooManyRequestsResponse(result.retryAfterSeconds, 'RATE_LIMITED');
     }
     // Stricter limit for public endpoints that validate codes or create accounts.
-    if (isSensitivePath(pathname)) {
+    if (isSensitiveRequest(pathname, request.method)) {
       const strict = await checkSensitiveRateLimit(ip, pathname);
       if (!strict.allowed) {
         return tooManyRequestsResponse(strict.retryAfterSeconds, 'RATE_LIMITED');

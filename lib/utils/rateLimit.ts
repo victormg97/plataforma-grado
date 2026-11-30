@@ -9,6 +9,7 @@ let redis: Redis | null = null;
 let loginLimiter: Ratelimit | null = null;
 let apiLimiter: Ratelimit | null = null;
 let sensitiveLimiter: Ratelimit | null = null;
+export const SENSITIVE_LIMIT = 60;
 
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/^["']|["']$/g, '');
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.replace(/^["']|["']$/g, '');
@@ -36,10 +37,10 @@ if (redisUrl && redisToken && redisUrl.startsWith('https://')) {
   });
 
   // Unauthenticated endpoints that validate codes, create accounts or read invitations:
-  // 20 requests per 10 minutes per IP and endpoint group.
+  // 60 requests per 10 minutes per IP and endpoint (shared IPs such as classrooms must not get 429).
   sensitiveLimiter = new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(20, '10 m'),
+    limiter: Ratelimit.slidingWindow(SENSITIVE_LIMIT, '10 m'),
     analytics: false,
     prefix: 'rl:sensitive',
   });
@@ -134,12 +135,19 @@ export function isSensitivePath(pathname: string): boolean {
   return SENSITIVE_PATHS.includes(pathname);
 }
 
+// /api/auth/setup GET only reads the invitation state; the strict limit applies to mutating requests.
+export function isSensitiveRequest(pathname: string, method: string): boolean {
+  if (!isSensitivePath(pathname)) return false;
+  if (pathname === '/api/auth/setup' && (method === 'GET' || method === 'HEAD')) return false;
+  return true;
+}
+
 export async function checkSensitiveRateLimit(
   ip: string,
   pathname: string,
 ): Promise<RateLimitResult> {
   if (!sensitiveLimiter) {
-    return { allowed: true, remaining: 20, retryAfterSeconds: 0 };
+    return { allowed: true, remaining: SENSITIVE_LIMIT, retryAfterSeconds: 0 };
   }
   try {
     const result = await sensitiveLimiter.limit(`${ip}:${pathname}`);
@@ -152,7 +160,7 @@ export async function checkSensitiveRateLimit(
     };
   } catch (error) {
     console.error('[rateLimit] sensitive limiter error (fail-open):', error);
-    return { allowed: true, remaining: 20, retryAfterSeconds: 0 };
+    return { allowed: true, remaining: SENSITIVE_LIMIT, retryAfterSeconds: 0 };
   }
 }
 

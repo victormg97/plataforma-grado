@@ -20,13 +20,14 @@ export default function RegistroPage({ params }: { params: Promise<{ code: strin
   const tenant = useTenant();
   const googleHabilitado = tenant.auth?.googleHabilitado === true;
 
-  // Mostrar error del callback de Google si aplica (?error=google|invalido|usado)
+  // Mostrar error del callback de Google si aplica (?error=google|invalido|expirado|usado)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const err = params.get('error');
     if (err === 'google') toast.error(t('error_google'));
     else if (err === 'invalido') toast.error(t('error_google_invalido'));
+    else if (err === 'expirado') toast.error(t('error_google_expirado'));
     else if (err === 'usado') toast.error(t('error_enlace_no_disponible'));
   }, [t]);
 

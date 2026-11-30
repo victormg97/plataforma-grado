@@ -36,6 +36,7 @@
   "error_enlace_no_disponible": "This invitation link is no longer valid.",
   "error_google": "Google authentication was not completed. Please try again.",
   "error_google_invalido": "The invitation link is not valid.",
+  "error_google_expirado": "This account already existed or already completed registration, so this link cannot be used. Sign in or ask for a new link.",
   "exito_titulo": "Account created!",
   "exito_desc": "Your account was created successfully. Redirecting...",
   "invalido_titulo": "Invalid link",
