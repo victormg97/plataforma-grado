@@ -151,6 +151,7 @@
     "editar_clase": "Editar clase",
     "editar_descripcion": "Modifica los datos de la clase",
     "editar_horario": "Editar horario",
+    "solo_comision_aviso": "Eres parte de la comisión de esta simulación: puedes editar título, descripción, fecha, horario y enlace. El resto lo gestiona el profesor a cargo.",
     "eliminar_clase": "Eliminar clase",
     "fecha": "Fecha",
     "hora_inicio": "Hora de inicio",

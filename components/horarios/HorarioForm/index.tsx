@@ -14,6 +14,7 @@ import { Button } from '@/components/common/Button';
 import { Tooltip } from '@/components/common/Tooltip';
 import { AppSelect } from '@/components/common/AppSelect';
 import type { Profile } from '@/lib/supabase/types';
+import { useUserStore } from '@/stores/useUserStore';
 import type { HorarioConAsistencia } from '@/lib/hooks/useHorarios';
 import { AlumnoCombobox } from './components/AlumnoCombobox';
 import { TipoClaseSelector, type TipoClaseValue } from '@/components/horarios/TipoClaseSelector';
@@ -115,6 +116,7 @@ export function HorarioForm({ open, onClose, profesorId, horario, defaultDate, d
   const ta = useTranslations('alumnos');
   const tConexion = useTranslations('agendaConexion');
   const queryClient = useQueryClient();
+  const currentUser = useUserStore((s) => s.user);
   const [deleting, setDeleting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [alumnoSearch, setAlumnoSearch] = useState('');
@@ -139,6 +141,12 @@ export function HorarioForm({ open, onClose, profesorId, horario, defaultDate, d
   const [motivoBloqueo, setMotivoBloqueo] = useState('');
   const [submittingBloqueo, setSubmittingBloqueo] = useState(false);
   const isEditing = !!horario;
+  // Profesor de la comision de una simulacion que no es dueno ni admin: solo edita campos de contenido.
+  const soloComision =
+    !!horario &&
+    currentUser?.rol === 'profesor' &&
+    !!currentUser.id &&
+    horario.profesor_id !== currentUser.id;
 
   // ─── Custom dirty tracking: ignores programmatic setValue / reset ───
   const [hasUserInteracted, setHasUserInteracted] = useState(false);
@@ -475,9 +483,13 @@ export function HorarioForm({ open, onClose, profesorId, horario, defaultDate, d
     <div className="flex w-full items-center justify-between gap-3">
       {/* Izquierda: eliminar (editing) | switch bloqueo (creating) */}
       {isEditing ? (
-        <Button variant="danger" size="sm" onClick={() => setConfirmingDelete(true)} loading={deleting}>
-          {tc('eliminar')}
-        </Button>
+        soloComision ? (
+          <p className="max-w-xs text-xs text-[var(--color-text-muted)]">{t('solo_comision_aviso')}</p>
+        ) : (
+          <Button variant="danger" size="sm" onClick={() => setConfirmingDelete(true)} loading={deleting}>
+            {tc('eliminar')}
+          </Button>
+        )
       ) : (
         <button
           type="button"

@@ -11,10 +11,27 @@ export async function GET(request: NextRequest) {
 
   const horarioId = request.nextUrl.searchParams.get('horario_id');
 
-  let query = supabase.from('asistencia').select('*, horario:horarios(*, profesor:profiles!horarios_profesor_id_fkey(cancellation_deadline_hours))');
+  const { data: callerProfile } = await supabase
+    .from('profiles')
+    .select('rol')
+    .eq('id', user.id)
+    .single();
 
+  // Los profesores pueden leer asistencia ajena por RLS (migracion 164); sin horario_id se limita
+  // explicitamente a sus propias clases para que el listado no cambie.
+  const restrictToOwn = !horarioId && callerProfile?.rol === 'profesor';
+  let query = supabase
+    .from('asistencia')
+    .select(
+      restrictToOwn
+        ? '*, horario:horarios!inner(*, profesor:profiles!horarios_profesor_id_fkey(cancellation_deadline_hours))'
+        : '*, horario:horarios(*, profesor:profiles!horarios_profesor_id_fkey(cancellation_deadline_hours))',
+    );
   if (horarioId) {
     query = query.eq('horario_id', horarioId);
+  }
+  if (restrictToOwn) {
+    query = query.eq('horario.profesor_id', user.id);
   }
 
   const { data, error } = await query.order('created_at', { ascending: false });

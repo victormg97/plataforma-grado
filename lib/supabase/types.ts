@@ -4274,6 +4274,7 @@ export type Database = {
           }
       get_is_prueba_locked: { Args: { p_prueba_id: string }; Returns: boolean }
       get_notas_clase: { Args: { p_horario_id: string }; Returns: Json }
+      is_simulacion_profesor: { Args: { p_horario_id: string }; Returns: boolean }
       get_lectores_admin: {
         Args: Record<string, never>
         Returns: {

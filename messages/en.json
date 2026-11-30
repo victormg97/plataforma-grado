@@ -151,6 +151,7 @@
     "editar_clase": "Edit class",
     "editar_descripcion": "Modify the class details",
     "editar_horario": "Edit schedule",
+    "solo_comision_aviso": "You are on this simulation's committee: you can edit the title, description, date, time and link. The rest is managed by the professor in charge.",
     "eliminar_clase": "Delete class",
     "fecha": "Date",
     "hora_inicio": "Start time",

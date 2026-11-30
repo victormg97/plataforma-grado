@@ -61,11 +61,18 @@ export async function POST(request: NextRequest) {
     .eq('id', user.id)
     .single();
 
-  if (
-    horario.alumno_id !== user.id &&
-    horario.profesor_id !== user.id &&
-    profile?.rol !== 'admin'
-  ) {
+  let autorizado =
+    horario.alumno_id === user.id ||
+    horario.profesor_id === user.id ||
+    profile?.rol === 'admin';
+
+  if (!autorizado && profile?.rol === 'profesor') {
+    // Profesor de la comision/evaluaciones de ESTA simulacion. Tenant sin migracion 164: error = no pertenece.
+    const { data: esSimulacion, error: rpcError } = await supabase.rpc('is_simulacion_profesor', { p_horario_id: horario_id });
+    autorizado = !rpcError && esSimulacion === true;
+  }
+
+  if (!autorizado) {
     return NextResponse.json({ error: 'No autorizado para esta clase' }, { status: 403 });
   }
 

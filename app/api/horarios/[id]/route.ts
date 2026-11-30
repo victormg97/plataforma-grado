@@ -50,11 +50,47 @@ export async function PATCH(
     .eq('id', id)
     .single();
 
-  if (!existing || (existing.profesor_id !== user.id && callerProfile?.rol !== 'admin')) {
+  if (!existing) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
+  }
+
+  const isOwnerOrAdmin = existing.profesor_id === user.id || callerProfile?.rol === 'admin';
+  let isSimulacionProfesor = false;
+  if (!isOwnerOrAdmin && callerProfile?.rol === 'profesor') {
+    // Tenant sin migracion 164: la rpc no existe y devuelve error, se trata como "no pertenece".
+    const { data: esSimulacion, error: rpcError } = await supabase.rpc('is_simulacion_profesor', { p_horario_id: id });
+    isSimulacionProfesor = !rpcError && esSimulacion === true;
+  }
+
+  if (!isOwnerOrAdmin && !isSimulacionProfesor) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
   }
 
   const body = await request.json();
+
+  // El profesor de una simulacion (ni dueno ni admin) solo edita campos de contenido.
+  if (!isOwnerOrAdmin) {
+    const limitedData: Record<string, unknown> = {
+      titulo: body.titulo,
+      descripcion: body.descripcion,
+      fecha: body.fecha,
+      hora_inicio: body.hora_inicio,
+      hora_fin: body.hora_fin,
+    };
+    if ('enlace_conexion' in body) {
+      limitedData.enlace_conexion = body.enlace_conexion || null;
+    }
+    const { data: limited, error: limitedError } = await supabase
+      .from('horarios')
+      .update(limitedData)
+      .eq('id', id)
+      .select()
+      .single();
+    if (limitedError) {
+      return NextResponse.json({ error: limitedError.message }, { status: 500 });
+    }
+    return NextResponse.json(limited);
+  }
 
   const updateData: Record<string, unknown> = {
     alumno_id: body.alumno_id,
