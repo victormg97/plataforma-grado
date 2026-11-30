@@ -5,6 +5,8 @@ import { sendNotificationEmail } from '@/lib/email/emailService';
 import { validarCodigo } from '@/lib/enlaces/acciones';
 import { resolverProfesorAsociado } from '@/lib/enlaces/autorizacion';
 
+const NEW_ACCOUNT_WINDOW_MS = 10 * 60 * 1000;
+
 /**
  * Callback de Google OAuth para el registro mediante enlace de invitación.
  * Valida el código ANTES de intercambiar el code de auth; tras el intercambio
@@ -48,14 +50,13 @@ export async function GET(request: NextRequest) {
 
   const userId = sessionData.user.id;
 
-  // Solo una cuenta recien creada en este intercambio puede consumir el enlace. Una cuenta
-  // preexistente (p. ej. un admin o profesor que inicia sesion con Google) no debe ver su rol
-  // sobrescrito por el del enlace: se la deja entrar sin modificar nada.
+  // Solo una cuenta recien creada y que aun no completo este flujo puede consumir el enlace.
+  // Una cuenta preexistente (p. ej. un admin o profesor que inicia sesion con Google) no debe ver
+  // su rol sobrescrito. El marcador app_metadata.registro_completo se escribe al terminar, asi un
+  // intento fallido a medias se puede reintentar dentro de la ventana sin dejar la cuenta como alumno.
   const createdAt = sessionData.user.created_at ? new Date(sessionData.user.created_at).getTime() : 0;
-  const lastSignIn = sessionData.user.last_sign_in_at
-    ? new Date(sessionData.user.last_sign_in_at).getTime()
-    : createdAt;
-  if (Math.abs(lastSignIn - createdAt) >= 5000) {
+  const alreadyCompleted = sessionData.user.app_metadata?.registro_completo === true;
+  if (alreadyCompleted || Date.now() - createdAt >= NEW_ACCOUNT_WINDOW_MS) {
     return NextResponse.redirect(`${origin}/login`);
   }
 
@@ -103,6 +104,8 @@ export async function GET(request: NextRequest) {
     await admin.auth.admin.deleteUser(userId).catch(() => {});
     return NextResponse.redirect(`${registroUrl}?error=usado`);
   }
+
+  await admin.auth.admin.updateUserById(userId, { app_metadata: { registro_completo: true } }).catch(() => {});
 
   // ── 5. Correo de bienvenida (fire-and-forget) ──
   const email = sessionData.user.email ?? '';
