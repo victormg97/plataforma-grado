@@ -137,26 +137,43 @@ export function useHorarios(profesorId?: string) {
     );
   }, [rawData, setHorarios]);
 
-  // Realtime: invalidate React Query cache on changes
+  // Ids of the horarios currently loaded; lets the asistencia channel (no profesor_id column) ignore other professors' events.
+  const knownIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    knownIdsRef.current = new Set(rawData.map((h) => h.id));
+  }, [rawData]);
+  // Realtime: invalidate React Query cache on changes.
+  // Professors can now read every horario/asistencia (RLS), so events are scoped to the owner
+  // (profesor_id / alumno_id) and invalidations are debounced to avoid refetch storms.
   useEffect(() => {
     if (!targetId) return;
-
     const supabase = createClient();
+    const scopeColumn = isProfesor ? 'profesor_id' : user?.rol === 'alumno' ? 'alumno_id' : null;
+    const scopeFilter = scopeColumn ? { filter: `${scopeColumn}=eq.${targetId}` } : {};
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const invalidate = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ['horarios', targetId] });
+      }, 300);
+    };
     const channel = supabase
       .channel(channelName.current)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'asistencia' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['horarios', targetId] });
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'asistencia', ...(user?.rol === 'alumno' && !isProfesor ? scopeFilter : {}) }, (payload) => {
+        if (isProfesor) {
+          const row = (payload.new && Object.keys(payload.new).length ? payload.new : payload.old) as { horario_id?: string } | undefined;
+          // Unknown horario_id (e.g. DELETE without full replica identity) still refetches; known-foreign ones do not.
+          if (row?.horario_id && !knownIdsRef.current.has(row.horario_id)) return;
+        }
+        invalidate();
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'horarios' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['horarios', targetId] });
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'horarios', ...scopeFilter }, invalidate)
       .subscribe();
-
     return () => {
+      if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [targetId, queryClient]);
-
+  }, [targetId, queryClient, isProfesor, user?.rol]);
   // Transform to FullCalendar events
   const events: CalendarEvent[] = useMemo(
     () =>

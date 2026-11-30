@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizarPlantillaCorreo } from '../escape';
+import { sanitizarPlantillaCorreo, validarHrefsCorreo } from '../escape';
 import { getDefaultTemplate } from '../templates';
 import { TIPOS_CORREO } from '@/lib/validations/emailPlantilla.schema';
 
@@ -86,5 +86,36 @@ describe('sanitizarPlantillaCorreo: payloads', () => {
 
   it('escapa un < suelto en texto', () => {
     expect(sanitizarPlantillaCorreo('a < b <p>x</p>')).toBe('a &lt; b <p>x</p>');
+  });
+});
+
+describe('hrefs con token mas texto', () => {
+  const href = (html: string) => sanitizarPlantillaCorreo(html);
+  it('conserva token de URL con query o ruta', () => {
+    expect(href('<a href="{enlace_clase}?x=1">x</a>')).toContain('href="{enlace_clase}?x=1"');
+    expect(href('<a href="{app_url}/path/a">x</a>')).toContain('href="{app_url}/path/a"');
+    expect(href('<a href="https://a.cl/?u={enlace_clase}&v={fecha}">x</a>')).toContain('href="https://a.cl/?u={enlace_clase}&v={fecha}"');
+    expect(href('<a href="mailto:{correo}">x</a>')).toContain('href="mailto:{correo}"');
+  });
+  it('rechaza token no-URL seguido de texto y esquemas peligrosos', () => {
+    expect(href('<a href="{nombre_destinatario}:alert(1)">x</a>')).not.toContain('href');
+    expect(href('<a href="javascript:{enlace_clase}">x</a>')).not.toContain('href');
+    expect(href('<a href="data:text/html,{enlace_clase}">x</a>')).not.toContain('href');
+    expect(href('<a href="{enlace_clase}" onclick="alert(1)">x</a>')).not.toMatch(/onclick/i);
+    expect(href('<a href=\'{enlace_clase}" onmouseover="alert(1)\'>x</a>')).not.toMatch(/"\sonmouseover=/i);
+  });
+  it('validarHrefsCorreo quita hrefs finales peligrosos', () => {
+    expect(validarHrefsCorreo('<a href="https://a.cl/?x=1">x</a>')).toContain('href="https://a.cl/?x=1"');
+    expect(validarHrefsCorreo('<a href="mailto:a@b.cl">x</a>')).toContain('href="mailto:a@b.cl"');
+    expect(validarHrefsCorreo('<a href="javascript:alert(1)">x</a>')).not.toContain('href');
+    expect(validarHrefsCorreo('<a href="java&#115;cript:alert(1)">x</a>')).not.toContain('href');
+    expect(validarHrefsCorreo('<a href="java&Tab;script:alert(1)">x</a>')).not.toContain('href');
+    expect(validarHrefsCorreo('<a href="data:text/html;base64,AAAA">x</a>')).not.toContain('href');
+    expect(validarHrefsCorreo('<a href="?x=1">x</a>')).not.toContain('href');
+  });
+  it('flujo completo: token vacio + javascript: no llega al correo', () => {
+    const plantilla = sanitizarPlantillaCorreo('<a href="{enlace_clase}javascript:alert(1)">x</a>');
+    const final = plantilla.split('{enlace_clase}').join('');
+    expect(validarHrefsCorreo(final)).not.toMatch(/javascript:/i);
   });
 });

@@ -34,7 +34,7 @@ import {
   checkEmailRateLimitDestinatario,
 } from './emailRateLimit';
 import { getDefaultTemplate } from './templates';
-import { sanitizarPlantillaCorreo } from './escape';
+import { sanitizarPlantillaCorreo, validarHrefsCorreo } from './escape';
 import { escaparVariablesTexto, sustituirVariables } from './variables';
 import type {
   SolicitudCorreo,
@@ -202,7 +202,7 @@ export async function sendNotificationEmail(
     }
 
     const asuntoSustituido = sustituirVariables(contenido.asunto, solicitud.variables);
-    const cuerpoSustituido = sustituirVariables(contenido.cuerpoHtml, escaparVariablesTexto(solicitud.variables));
+    const cuerpoSustituido = validarHrefsCorreo(sustituirVariables(contenido.cuerpoHtml, escaparVariablesTexto(solicitud.variables)));
 
     // Remitente derivado del tenant activo (Requisito 3.7, 12.1): sin ids de
     // tenant codificados, todo proviene de `tenantConfig`. Se usa `emailFrom`

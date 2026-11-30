@@ -36,7 +36,7 @@ import {
   checkEmailRateLimitDestinatario,
 } from '@/lib/email/emailRateLimit';
 import { getDefaultTemplate, normalizarIdioma } from '@/lib/email/templates';
-import { escaparTextoHtml, sanitizarPlantillaCorreo, sanitizarUrlCorreo } from '@/lib/email/escape';
+import { escaparTextoHtml, sanitizarPlantillaCorreo, sanitizarUrlCorreo, validarHrefsCorreo } from '@/lib/email/escape';
 import { tenantConfig } from '@/config';
 import { particionarEnLotes, TAMANO_LOTE } from './lotes';
 import { construirVariables, type VariablesNuevaActividad } from './variables';
@@ -181,7 +181,7 @@ async function enviarCorreoIndividual(
     const variables = construirVariables(actividad, destinatario, baseUrl);
     const contenido = await resolverPlantilla(supabase, autor.id, destinatario.idioma);
     const asunto = sustituirTokens(contenido.asunto, variables, false);
-    const cuerpo = sustituirTokens(contenido.cuerpoHtml, variables, true);
+    const cuerpo = validarHrefsCorreo(sustituirTokens(contenido.cuerpoHtml, variables, true));
 
     // Enviar con Resend
     const client = getResendClient();

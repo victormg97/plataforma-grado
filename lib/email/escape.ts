@@ -46,6 +46,8 @@ const PLANTILLA_ATTRS = new Set([
   'colspan', 'rowspan', 'role', 'lang', 'alt', 'href', 'src', 'charset', 'name', 'content', 'http-equiv',
 ]);
 const TOKEN_COMPLETO = /^\{[a-zA-Z0-9_]+\}$/;
+/** Token de URL (enlace_*, app_url, url_*) al inicio de un href: puede ir seguido de ruta o query ({enlace_clase}?x=1). */
+const TOKEN_URL_INICIAL = /^\{(enlace_[a-zA-Z0-9_]+|app_url|url_[a-zA-Z0-9_]+)\}/;
 const META_HTTP_EQUIV_OK = /^(x-ua-compatible|content-type)$/i;
 
 /** Decodifica entidades numericas y las nombradas relevantes, como hace el navegador en atributos. */
@@ -69,7 +71,7 @@ function valorLimpio(valor: string): string {
 function urlPlantillaSegura(valor: string, permitidos: RegExp): boolean {
   const limpio = valorLimpio(valor);
   if (!limpio) return false;
-  return TOKEN_COMPLETO.test(limpio) || permitidos.test(limpio);
+  return TOKEN_COMPLETO.test(limpio) || permitidos.test(limpio) || TOKEN_URL_INICIAL.test(limpio);
 }
 
 /** Separa declaraciones CSS por `;` ignorando los que van dentro de parentesis o comillas (p. ej. url(data:...;base64,...)). */
@@ -188,4 +190,17 @@ export function sanitizarPlantillaCorreo(html: string): string {
   }
   out += texto(entrada.slice(last));
   return out;
+}
+
+const HREF_FINAL_OK = /^(https?:|mailto:|tel:|#)/i;
+/**
+ * Validacion posterior a la sustitucion de variables: quita todo href cuyo valor final no sea
+ * http(s), mailto, tel o ancla. Cubre {enlace} vacio o invalido seguido de texto
+ * (p. ej. {enlace_clase}javascript:... que quedaria como javascript:...).
+ */
+export function validarHrefsCorreo(html: string): string {
+  return html.replace(/\s+href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, (completo, a: string | undefined, b: string | undefined) => {
+    const limpio = valorLimpio(a ?? b ?? '');
+    return HREF_FINAL_OK.test(limpio) ? completo : '';
+  });
 }

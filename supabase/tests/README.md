@@ -26,3 +26,5 @@ ROLLBACK;
 
 Si el perfil de algun usuario fixture no queda con el rol esperado, la matriz falla con un mensaje de fixture
 (revisar `handle_new_user` del tenant).
+
+Secciones: `SET LOCAL rlsm.only = 'write'` (o `notas`, `select`, `rpc`) antes de la matriz ejecuta solo esa seccion (util para dividir en llamadas pequenas). Sin la variable corre todo.

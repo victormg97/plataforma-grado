@@ -51,6 +51,7 @@ DECLARE
   h_sim2    uuid := 'b0000000-0000-4000-8000-000000000003';
   n_1       uuid := 'c0000000-0000-4000-8000-000000000001';
   r record;
+  v_only text := coalesce(nullif(current_setting('rlsm.only', true), ''), 'all');
 BEGIN
   -- Fixtures (como rol de sesion, sin RLS) -----------------------------------------------------
   FOR r IN SELECT * FROM (VALUES
@@ -82,6 +83,7 @@ BEGIN
   INSERT INTO public.pruebas (alumno_id, profesor_id, horario_id, nombre, fecha) VALUES (u_alumno, u_owner, h_norm, 'Prueba fixture', '2099-01-10');
   INSERT INTO public.pagos (alumno_id, anio, mes) VALUES (u_alumno, 2099, 1);
 
+  IF v_only IN ('all', 'write') THEN
   -- 1) UPDATE horarios.descripcion ---------------------------------------------------------------
   PERFORM public._rlsm_check('update descripcion: dueno',  u_owner,  format('UPDATE public.horarios SET descripcion = %L WHERE id = %L', 'x', h_sim1), 'rows:1');
   PERFORM public._rlsm_check('update descripcion: admin',  u_admin,  format('UPDATE public.horarios SET descripcion = %L WHERE id = %L', 'x', h_sim1), 'rows:1');
@@ -99,6 +101,21 @@ BEGIN
   PERFORM public._rlsm_check('comision cambia tipo_clase',  u_comis, format('UPDATE public.horarios SET tipo_clase = %L WHERE id = %L', 'normal', h_sim1), 'err:42501');
   PERFORM public._rlsm_check('comision cambia es_recurrente', u_comis, format('UPDATE public.horarios SET es_recurrente = true WHERE id = %L', h_sim1), 'err:42501');
 
+  -- 2b) Lista blanca de columnas para la comision (titulo, descripcion, fecha, hora_inicio, hora_fin, enlace_conexion)
+  PERFORM public._rlsm_check('comision cambia titulo (permitido)', u_comis, format('UPDATE public.horarios SET titulo = %L WHERE id = %L', 'T2', h_sim1), 'rows:1');
+  PERFORM public._rlsm_check('comision cambia fecha (permitido)', u_comis, format('UPDATE public.horarios SET fecha = %L WHERE id = %L', '2099-01-13', h_sim1), 'rows:1');
+  PERFORM public._rlsm_check('comision cambia hora_inicio/hora_fin (permitido)', u_comis, format('UPDATE public.horarios SET hora_inicio = %L, hora_fin = %L WHERE id = %L', '12:00', '13:00', h_sim1), 'rows:1');
+  PERFORM public._rlsm_check('comision cambia enlace_conexion (permitido)', u_comis, format('UPDATE public.horarios SET enlace_conexion = %L WHERE id = %L', 'https://example.invalid/m', h_sim1), 'rows:1');
+  PERFORM public._rlsm_check('comision cambia from_programa (no permitido)', u_comis, format('UPDATE public.horarios SET from_programa = true WHERE id = %L', h_sim1), 'err:42501');
+  PERFORM public._rlsm_check('comision mezcla permitido + from_programa', u_comis, format('UPDATE public.horarios SET descripcion = %L, from_programa = true WHERE id = %L', 'x', h_sim1), 'err:42501');
+  PERFORM public._rlsm_check('dueno cambia from_programa', u_owner, format('UPDATE public.horarios SET from_programa = true WHERE id = %L', h_sim1), 'rows:1');
+  PERFORM public._rlsm_check('admin cambia es_recurrente', u_admin, format('UPDATE public.horarios SET es_recurrente = true WHERE id = %L', h_sim1), 'rows:1');
+  PERFORM public._rlsm_check('alumno cambia from_programa', u_alumno, format('UPDATE public.horarios SET from_programa = true WHERE id = %L', h_sim1), 'rows:0');
+  PERFORM public._rlsm_check('lector cambia titulo', u_lector, format('UPDATE public.horarios SET titulo = %L WHERE id = %L', 'x', h_sim1), 'rows:0');
+  PERFORM public._rlsm_check('profesor ajeno cambia titulo', u_ajeno, format('UPDATE public.horarios SET titulo = %L WHERE id = %L', 'x', h_sim1), 'rows:0');
+  PERFORM public._rlsm_check('profesor ajeno cambia activo', u_ajeno, format('UPDATE public.horarios SET activo = false WHERE id = %L', h_sim1), 'rows:0');
+  END IF;
+  IF v_only IN ('all', 'notas') THEN
   -- 3) INSERT notas_clase ---------------------------------------------------------------------------------
   PERFORM public._rlsm_check('nota: dueno',  u_owner, format('INSERT INTO public.notas_clase (horario_id, autor_id, contenido) VALUES (%L, %L, %L)', h_sim1, u_owner, 'n'), 'rows:1');
   PERFORM public._rlsm_check('nota: admin',  u_admin, format('INSERT INTO public.notas_clase (horario_id, autor_id, contenido) VALUES (%L, %L, %L)', h_sim1, u_admin, 'n'), 'rows:1');
@@ -111,6 +128,8 @@ BEGIN
   PERFORM public._rlsm_check('nota: alumno en su clase', u_alumno, format('INSERT INTO public.notas_clase (horario_id, autor_id, contenido) VALUES (%L, %L, %L)', h_norm, u_alumno, 'n'), 'rows:1');
   PERFORM public._rlsm_check('nota: alumno en clase ajena', u_alumno2, format('INSERT INTO public.notas_clase (horario_id, autor_id, contenido) VALUES (%L, %L, %L)', h_norm, u_alumno2, 'n'), 'err:42501');
 
+  END IF;
+  IF v_only IN ('all', 'select') THEN
   -- 4) SELECT directo -------------------------------------------------------------------------------------
   PERFORM public._rlsm_check('select horarios: profesor ajeno', u_ajeno, format('SELECT * FROM public.horarios WHERE id = %L', h_norm), 'rows:1');
   PERFORM public._rlsm_check('select notas_clase: profesor ajeno', u_ajeno, format('SELECT * FROM public.notas_clase WHERE id = %L', n_1), 'rows:1');
@@ -134,6 +153,8 @@ BEGIN
   PERFORM public._rlsm_check('profesor ajeno no borra asistencia', u_ajeno, format('DELETE FROM public.asistencia WHERE horario_id = %L', h_norm), 'rows:0');
   PERFORM public._rlsm_check('profesor ajeno no edita pruebas de otro', u_ajeno, format('UPDATE public.pruebas SET observaciones = %L WHERE horario_id = %L', 'x', h_norm), 'rows:0');
 
+  END IF;
+  IF v_only IN ('all', 'rpc') THEN
   -- 6) RPC ------------------------------------------------------------------------------------------------------
   PERFORM public._rlsm_check('rpc get_alumno_ficha: profesor ajeno', u_ajeno, format('SELECT public.get_alumno_ficha(p_alumno_id := %L)', u_alumno), 'rows:1');
   PERFORM public._rlsm_check('rpc get_alumno_ficha: alumno ajeno', u_alumno2, format('SELECT public.get_alumno_ficha(p_alumno_id := %L)', u_alumno), 'err:42501');
@@ -155,6 +176,8 @@ BEGIN
   PERFORM public._rlsm_check('insert horario: lector con profesor_id propio', u_lector,
     format('INSERT INTO public.horarios (profesor_id, alumno_id, titulo, fecha, hora_inicio, hora_fin) VALUES (%L, %L, %L, %L, %L, %L)', u_lector, u_alumno2, 't', '2099-02-02', '10:00', '11:00'), 'err:42501');
 
+  END IF;
+  RAISE NOTICE '[matriz] seccion % ok', v_only;
   RAISE NOTICE '[matriz] todos los casos pasaron';
 END
 $matrix$;
