@@ -1,6 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { checkApiRateLimit, getIp, tooManyRequestsResponse } from '@/lib/utils/rateLimit';
+import {
+  checkApiRateLimit,
+  checkSensitiveRateLimit,
+  getIp,
+  isSensitivePath,
+  tooManyRequestsResponse,
+} from '@/lib/utils/rateLimit';
 import { tenantConfig } from '@/config';
 import { resolveLandingRoot } from '@/lib/utils/landingRouting';
 import { setRoleCookie, verifyRoleCookie, ROLE_COOKIE_NAME } from '@/lib/auth/roleCookie';
@@ -134,6 +140,13 @@ export async function proxy(request: NextRequest) {
     const result = await checkApiRateLimit(ip);
     if (!result.allowed) {
       return tooManyRequestsResponse(result.retryAfterSeconds, 'RATE_LIMITED');
+    }
+    // Stricter limit for public endpoints that validate codes or create accounts.
+    if (isSensitivePath(pathname)) {
+      const strict = await checkSensitiveRateLimit(ip, pathname);
+      if (!strict.allowed) {
+        return tooManyRequestsResponse(strict.retryAfterSeconds, 'RATE_LIMITED');
+      }
     }
   }
 

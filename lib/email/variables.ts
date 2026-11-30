@@ -209,6 +209,39 @@ export function variablesDisponibles(tipo: TipoCorreo): DefinicionVariable[] {
  * @param valores Valores reales de las Variables_Dinamicas para el evento.
  * @returns El texto con todos los tokens conocidos sustituidos.
  */
+/** Variables de texto plano (las puede editar el usuario): se escapan al insertarlas en el HTML del correo. */
+const CLAVES_TEXTO_PLANO = [
+  'nombre_destinatario',
+  'nombre_alumno',
+  'titulo_clase',
+  'nota_alumno',
+  'nombre_autor',
+  'comision_profesores',
+  'email_acceso',
+] as const satisfies readonly (keyof VariablesCorreo)[];
+
+function escaparTextoHtml(texto: string): string {
+  return texto
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Devuelve una copia de alores con las variables de texto plano escapadas para HTML,
+ * evitando que un nombre o titulo con marcado inyecte HTML en el cuerpo del correo.
+ * Las variables que llevan HTML intencional (descripcion_clase, contenido_nota, ...) no se tocan.
+ */
+export function escaparVariablesTexto(valores: VariablesCorreo): VariablesCorreo {
+  const copia: VariablesCorreo = { ...valores };
+  for (const clave of CLAVES_TEXTO_PLANO) {
+    const valor = copia[clave];
+    if (typeof valor === 'string') copia[clave] = escaparTextoHtml(valor);
+  }
+  return copia;
+}
+
 export function sustituirVariables(plantilla: string, valores: VariablesCorreo): string {
   let resultado = plantilla;
 

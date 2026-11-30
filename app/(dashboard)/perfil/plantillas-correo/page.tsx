@@ -336,12 +336,14 @@ export default function PlantillasCorreoPage() {
               />
             ) : (
               // Modo_Vista_Previa: renderiza el mismo HTML que se enviará (Requisito 17.3).
-              <div
+              <iframe
+                title={tp('cuerpo.modoPreview')}
+                sandbox=""
+                srcDoc={cuerpoHtml}
                 className={cn(
-                  'w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white px-4 py-3 overflow-auto',
+                  'w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white',
                   'min-h-[20rem]',
                 )}
-                dangerouslySetInnerHTML={{ __html: cuerpoHtml }}
               />
             )}
           </div>

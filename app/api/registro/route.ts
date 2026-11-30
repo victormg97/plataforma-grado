@@ -12,6 +12,7 @@ import {
 import { validarTelefono } from '@/lib/validations/contacto';
 import { validarAño } from '@/lib/validations/año';
 import { TERMINOS_VERSION, PRIVACIDAD_VERSION } from '@/lib/config/legal';
+import { INTERNAL_APPLY_HEADER, getInternalApplyToken } from '@/lib/referidos/internalApply';
 
 /**
  * POST público: registro manual mediante un enlace de invitación.
@@ -58,7 +59,9 @@ export async function POST(request: NextRequest) {
     email,
     password,
     email_confirm: true,
-    user_metadata: { nombre, apellido, rol: tipo },
+    user_metadata: { nombre, apellido },
+    // handle_new_user reads the role only from app_metadata (not user-editable).
+    app_metadata: { rol: tipo },
   });
 
   if (createError || !created?.user) {
@@ -228,7 +231,7 @@ export async function POST(request: NextRequest) {
     const { POST: applyReferral } = await import('@/app/api/referidos/apply/route');
     const applyReq = new Request('http://internal/api/referidos/apply', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-internal-apply': '1' },
+      headers: { 'Content-Type': 'application/json', [INTERNAL_APPLY_HEADER]: getInternalApplyToken() ?? '' },
       body: JSON.stringify({ referred_user_id: userId, code: codigoReferido, tenant: process.env.NEXT_PUBLIC_TENANT_ID || 'cta-graduados' }),
     });
     void applyReferral(applyReq as never).catch(() => {});

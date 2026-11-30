@@ -9,7 +9,8 @@ export async function GET(req: NextRequest) {
   if ('response' in guard) return guard.response;
 
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get('q')?.trim();
+  // Strip characters that are structural in a PostgREST or() filter (, ( ) ) to avoid filter injection.
+  const q = searchParams.get('q')?.replace(/[,()*\\]/g, ' ').trim();
   const rol = searchParams.get('rol')?.trim();
 
   const admin = createAdminClient();

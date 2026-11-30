@@ -4,6 +4,7 @@ import { tenantConfig } from '@/config'
 import { calculateRewards } from '@/lib/referidos/rewardEngine'
 import { isValidUserReferralCodeFormat, isValidDiscountCodeFormat } from '@/lib/referidos/codeGenerator'
 import type { ReferralRewardRule } from '@/lib/referidos/types'
+import { INTERNAL_APPLY_HEADER, isInternalApplyRequest } from '@/lib/referidos/internalApply'
 
 /**
  * POST /api/referidos/apply
@@ -12,6 +13,10 @@ import type { ReferralRewardRule } from '@/lib/referidos/types'
  * Uses a single DB stored procedure call + one update for rewards.
  */
 export async function POST(req: NextRequest) {
+  // Only the registration route may call this (service-role RPC with a body-supplied user id).
+  if (!isInternalApplyRequest(req.headers.get(INTERNAL_APPLY_HEADER))) {
+    return NextResponse.json({ success: false, error: 'No autorizado' }, { status: 403 })
+  }
   try {
     const body = await req.json().catch(() => ({}))
     const { referred_user_id, code, tenant } = body

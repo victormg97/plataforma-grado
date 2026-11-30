@@ -13,6 +13,8 @@ const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  // Google login uses redirects (signInWithOAuth), no popup: popups opened by this page keep working.
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   // Solo features validas (Chrome rechaza run-ad-auction, join-ad-interest-group, etc.)
   {
@@ -25,7 +27,15 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/(.*)', headers: securityHeaders }];
+    return [
+      { source: '/(.*)', headers: securityHeaders },
+      // API responses carry personal data: never store them in shared caches.
+      // Public cacheable endpoints (landing plans, legal texts) are excluded.
+      {
+        source: '/api/:path((?!landing/|legal/).*)',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+      },
+    ];
   },
   images: {
     remotePatterns: [

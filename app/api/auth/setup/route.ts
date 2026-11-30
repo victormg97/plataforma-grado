@@ -7,13 +7,8 @@ export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
   if (!code) return NextResponse.json({ error: 'Missing code' }, { status: 400 });
 
-  const anonClient = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } }
-  );
-
-  const { data: invitation, error } = await anonClient
+  // The invitations table is no longer readable by anon (it stores temp_password): read it with the service role.
+  const { data: invitation, error } = await createAdminClient()
     .from('invitations')
     .select('email, used, expires_at')
     .eq('code', code)
@@ -47,8 +42,9 @@ export async function POST(request: NextRequest) {
       { auth: { persistSession: false, autoRefreshToken: false } }
     );
 
-    // Búsqueda anónima de la invitación (asume política pública o permisos anon)
-    const { data: invitation, error: invError } = await anonClient
+    // Server-side lookup with the service role (anon has no access to invitations).
+    const adminClient = createAdminClient();
+    const { data: invitation, error: invError } = await adminClient
       .from('invitations')
       .select('id, user_id, email, temp_password, expires_at, used')
       .eq('code', code)
@@ -90,7 +86,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Marcar como utilizada
-    await anonClient
+    await adminClient
       .from('invitations')
       .update({ used: true })
       .eq('id', invitation.id);
@@ -98,8 +94,7 @@ export async function POST(request: NextRequest) {
     // Registrar evidencia de consentimiento en el perfil (CUÁNDO + QUÉ versión).
     // Usa el service role porque el perfil pertenece al usuario de la invitación.
     if (invitation.user_id) {
-      const admin = createAdminClient();
-      await admin
+      await adminClient
         .from('profiles')
         .update({
           terminos_aceptados_at: new Date().toISOString(),

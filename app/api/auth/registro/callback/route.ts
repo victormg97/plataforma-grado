@@ -47,6 +47,18 @@ export async function GET(request: NextRequest) {
   }
 
   const userId = sessionData.user.id;
+
+  // Solo una cuenta recien creada en este intercambio puede consumir el enlace. Una cuenta
+  // preexistente (p. ej. un admin o profesor que inicia sesion con Google) no debe ver su rol
+  // sobrescrito por el del enlace: se la deja entrar sin modificar nada.
+  const createdAt = sessionData.user.created_at ? new Date(sessionData.user.created_at).getTime() : 0;
+  const lastSignIn = sessionData.user.last_sign_in_at
+    ? new Date(sessionData.user.last_sign_in_at).getTime()
+    : createdAt;
+  if (Math.abs(lastSignIn - createdAt) >= 5000) {
+    return NextResponse.redirect(`${origin}/login`);
+  }
+
   const tipo = enlace!.tipo as 'profesor' | 'alumno' | 'lector';
 
   // ── 3. Asegurar rol del perfil y datos extra ──

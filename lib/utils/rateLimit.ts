@@ -8,6 +8,7 @@ import type { NextRequest } from 'next/server';
 let redis: Redis | null = null;
 let loginLimiter: Ratelimit | null = null;
 let apiLimiter: Ratelimit | null = null;
+let sensitiveLimiter: Ratelimit | null = null;
 
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.replace(/^["']|["']$/g, '');
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.replace(/^["']|["']$/g, '');
@@ -32,6 +33,15 @@ if (redisUrl && redisToken && redisUrl.startsWith('https://')) {
     limiter: Ratelimit.slidingWindow(100, '1 m'),
     analytics: false,
     prefix: 'rl:api',
+  });
+
+  // Unauthenticated endpoints that validate codes, create accounts or read invitations:
+  // 20 requests per 10 minutes per IP and endpoint group.
+  sensitiveLimiter = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(20, '10 m'),
+    analytics: false,
+    prefix: 'rl:sensitive',
   });
 }
 
@@ -108,6 +118,41 @@ export async function checkApiRateLimit(
     // Fail-open: una caida de Upstash no debe tumbar toda la API.
     console.error('[rateLimit] api limiter error (fail-open):', error);
     return { allowed: true, remaining: 100, retryAfterSeconds: 0 };
+  }
+}
+
+// Public endpoints that need a stricter limit than the generic API one (fail-open like the API limiter).
+const SENSITIVE_PATHS: readonly string[] = [
+  '/api/registro',
+  '/api/registro/validar',
+  '/api/auth/setup',
+  '/api/auth/registro/callback',
+  '/api/referidos/validate',
+];
+
+export function isSensitivePath(pathname: string): boolean {
+  return SENSITIVE_PATHS.includes(pathname);
+}
+
+export async function checkSensitiveRateLimit(
+  ip: string,
+  pathname: string,
+): Promise<RateLimitResult> {
+  if (!sensitiveLimiter) {
+    return { allowed: true, remaining: 20, retryAfterSeconds: 0 };
+  }
+  try {
+    const result = await sensitiveLimiter.limit(`${ip}:${pathname}`);
+    return {
+      allowed: result.success,
+      remaining: result.remaining,
+      retryAfterSeconds: result.success
+        ? 0
+        : Math.ceil((result.reset - Date.now()) / 1000),
+    };
+  } catch (error) {
+    console.error('[rateLimit] sensitive limiter error (fail-open):', error);
+    return { allowed: true, remaining: 20, retryAfterSeconds: 0 };
   }
 }
 

@@ -105,23 +105,21 @@ export async function POST(request: NextRequest) {
     ? generateDefaultPassword('alumno') 
     : generateSecurePassword('alumno');
 
-  const { createClient: createBrowserClient } = await import('@supabase/supabase-js');
-  const tempAuthClient = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } }
-  );
+  // Service-role createUser: the role goes in app_metadata (not user-editable) and is the only
+  // source handle_new_user trusts. email_confirm keeps the previous behavior (account usable at once).
+  const { createAdminClient: createAuthAdmin } = await import('@/lib/supabase/admin');
+  const tempAuthClient = createAuthAdmin();
 
-  const { data: newUser, error: authError } = await tempAuthClient.auth.signUp({
+  const { data: newUser, error: authError } = await tempAuthClient.auth.admin.createUser({
     email: finalEmail,
     password: tempPassword,
-    options: {
-      data: { nombre, apellido, rol: 'alumno' }
-    }
+    email_confirm: true,
+    user_metadata: { nombre, apellido },
+    app_metadata: { rol: 'alumno' },
   });
 
   if (authError) {
-    const msg = authError.message === 'User already registered'
+    const msg = (authError.code === 'email_exists' || /already/i.test(authError.message))
       ? 'Ese correo ya está registrado en el sistema'
       : authError.message;
     return NextResponse.json({ error: msg }, { status: 500 });
